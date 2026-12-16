@@ -1,0 +1,8 @@
+/target/
+*.pdb
+*.log
+.DS_Store
+Thumbs.db
+
+# local explainer captures (published screenshots live in docs/screenshots/)
+explainer/*.png

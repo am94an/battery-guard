@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Battery Guard — الشرح</title>
+<style>
+  :root{
+    --paper:#e7e9e4;
+    --paper-2:#f2f3ef;
+    --ink:#12181a;
+    --muted:#5a6668;
+    --line:#c6ccc5;
+    --copper:#a8582f;
+    --green:#2c7a5a;
+    --amber:#b9862a;
+    --red:#b03b32;
+    --shadow:0 1px 0 rgba(18,24,26,.04), 0 18px 40px -28px rgba(18,24,26,.35);
+    --ease:cubic-bezier(.2,.75,.2,1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Dubai","Segoe UI Variable Text","Segoe UI",Tahoma,sans-serif;
+    font-size:17px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    overflow:hidden;
+  }
+  .num{font-family:"Bahnschrift","Segoe UI Variable Display","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+
+  /* subtle paper grain, no images */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(1200px 600px at 12% -10%, rgba(168,88,47,.07), transparent 60%),
+      radial-gradient(900px 500px at 100% 110%, rgba(44,122,90,.06), transparent 60%);
+  }
+
+  .wrap{position:relative;z-index:1;height:100dvh;display:flex;flex-direction:column;
+        max-width:1160px;margin:0 auto;padding:clamp(16px,3vw,34px) clamp(18px,4vw,46px)}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+  .brand{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);letter-spacing:.01em}
+  .dot-live{width:9px;height:9px;border-radius:50%;background:var(--green);
+            box-shadow:0 0 0 4px rgba(44,122,90,.14)}
+  .brand b{color:var(--ink);font-weight:600}
+
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .lang{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;
+        color:var(--muted);transition:border-color .2s,color .2s,background .2s}
+  .lang:hover,.lang:focus-visible{border-color:var(--ink);color:var(--ink);background:var(--paper-2)}
+  :focus-visible{outline:2px solid var(--copper);outline-offset:3px;border-radius:4px}
+
+  main{flex:1;position:relative;min-height:0;margin-top:clamp(8px,2vh,22px)}
+
+  .scene{
+    position:absolute;inset:0;
+    display:grid;grid-template-columns:1.02fr .98fr;align-items:center;
+    gap:clamp(18px,4vw,60px);
+    opacity:0;visibility:hidden;transform:translateY(16px);
+    transition:opacity .45s var(--ease),transform .45s var(--ease),visibility .45s;
+  }
+  .scene.on{opacity:1;visibility:visible;transform:none}
+
+  .copy{min-width:0}
+  .kicker{font-size:14px;color:var(--copper);font-weight:600;margin:0 0 10px}
+  h1,h2{margin:0;font-weight:600;letter-spacing:-.015em;line-height:1.12;text-wrap:balance}
+  h1{font-size:clamp(34px,5.2vw,62px);line-height:1.06}
+  h2{font-size:clamp(26px,3.6vw,44px)}
+  p{margin:14px 0 0;color:var(--muted);max-width:46ch}
+  .lede{font-size:clamp(16px,1.5vw,19px)}
+
+  /* stagger helper: everything with .in animates when the scene turns on */
+  .in{opacity:0;transform:translateY(12px)}
+  .scene.on .in{animation:rise .62s var(--ease) forwards;animation-delay:calc(var(--i,0)*80ms)}
+  @keyframes rise{to{opacity:1;transform:none}}
+
+  /* ---------------- scene 1 : battery ---------------- */
+  .battery-stage{display:flex;align-items:center;justify-content:center;gap:clamp(14px,2vw,26px)}
+  .cell{position:relative;width:clamp(96px,13vw,148px);height:clamp(240px,34vh,360px);
+        border:3px solid var(--ink);border-radius:14px;padding:7px;
+        background:var(--paper-2);box-shadow:var(--shadow)}
+  .cell::before{content:"";position:absolute;left:50%;top:-13px;transform:translateX(-50%);
+        width:38%;height:11px;border:3px solid var(--ink);border-bottom:0;border-radius:6px 6px 0 0;
+        background:var(--paper-2)}
+  .fill{position:absolute;inset-inline:7px;bottom:7px;height:100%;border-radius:7px;
+        background:linear-gradient(180deg,#c1743f,var(--copper));
+        transition:height 1.5s var(--ease) .15s}
+  .scene.on .fill{height:61%}
+  .fill::after{content:"";position:absolute;inset:0;border-radius:7px;
+        background:linear-gradient(180deg,rgba(255,255,255,.22),transparent 45%)}
+  .big{display:flex;flex-direction:column;gap:2px}
+  .big .now{font-size:clamp(58px,9vw,116px);font-weight:600;line-height:.85;letter-spacing:-.03em}
+  .big .now span{font-size:.42em;letter-spacing:0;color:var(--muted);margin-inline-start:4px}
+  .big .was{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;
+            font-size:clamp(15px,1.5vw,18px);color:var(--muted)}
+  .big .was s{color:var(--red);text-decoration-thickness:1.5px;text-underline-offset:3px}
+  .big .cap{margin-top:14px;font-size:13px;color:var(--muted);max-width:24ch;line-height:1.5}
+
+  /* ---------------- scene 2 : bars ---------------- */
+  .chart{display:flex;flex-direction:column;gap:14px;width:100%}
+  .chart .row{display:grid;grid-template-columns:4.6em 1fr 3.6em;align-items:center;gap:12px;font-size:14px}
+  .chart .row .lbl{color:var(--muted)}
+  .chart .track{height:14px;background:rgba(18,24,26,.07);border-radius:99px;overflow:hidden}
+  .chart .bar{display:block;height:100%;width:0;border-radius:99px;
+        background:linear-gradient(90deg,var(--amber),#d8a748);
+        transition:width 1s var(--ease)}
+  .chart .bar.hot{background:linear-gradient(90deg,var(--red),#d1635a)}
+  .chart .row .v{text-align:end;color:var(--ink);font-size:15px}
+  .scene.on .chart .bar{width:var(--w)}
+  .chart .row:nth-child(1) .bar{transition-delay:.10s}
+  .chart .row:nth-child(2) .bar{transition-delay:.18s}
+  .chart .row:nth-child(3) .bar{transition-delay:.26s}
+  .chart .row:nth-child(4) .bar{transition-delay:.34s}
+  .chart .row:nth-child(5) .bar{transition-delay:.42s}
+  .chart .row:nth-child(6) .bar{transition-delay:.50s}
+  .axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;
+        border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+
+  /* ---------------- scene 3 : tray mock ---------------- */
+  .screen-mock{width:100%;max-width:430px;justify-self:center}
+  .taskbar{background:#1c2326;border-radius:12px;padding:9px 12px;display:flex;direction:ltr;
+           align-items:center;justify-content:flex-end;gap:12px;box-shadow:var(--shadow)}
+  .tb-icon{width:14px;height:14px;border-radius:50%;background:#3a4448}
+  .tb-icon.bg{background:#2f9d6d;box-shadow:0 0 0 3px rgba(47,157,109,.22)}
+  .toast{margin-top:14px;background:var(--paper-2);border:1px solid var(--line);
+         border-radius:14px;padding:14px 16px;display:flex;gap:13px;box-shadow:var(--shadow)}
+  .toast .ti{flex:0 0 auto;width:34px;height:34px;border-radius:50%;
+             background:rgba(176,59,50,.12);display:grid;place-items:center}
+  .toast .ti i{width:12px;height:12px;border-radius:50%;background:var(--red)}
+  .toast h4{margin:0;font-size:15px;font-weight:600}
+  .toast p{margin:2px 0 0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+  .specs{display:flex;gap:clamp(14px,3vw,30px);margin-top:22px;flex-wrap:wrap}
+  .spec{display:flex;flex-direction:column;gap:1px}
+  .spec b{font-size:clamp(22px,2.6vw,30px);font-weight:600;line-height:1}
+  .spec span{font-size:12.5px;color:var(--muted)}
+
+  /* ---------------- scene 4 : rules ---------------- */
+  .rules{display:flex;flex-direction:column;gap:0;width:100%}
+  .rule{display:grid;grid-template-columns:10px 1fr auto;gap:14px;align-items:baseline;
+        padding:13px 0;border-bottom:1px solid var(--line)}
+  .rule:last-child{border-bottom:0}
+  .rule .sev{width:9px;height:9px;border-radius:50%;translate:0 -2px}
+  .sev.c{background:var(--red)} .sev.w{background:var(--amber)} .sev.i{background:var(--green)}
+  .rule .what{font-size:15.5px}
+  .rule .then{font-size:14px;color:var(--muted);text-align:end;white-space:nowrap}
+
+  /* ---------------- scene 5 : curve ---------------- */
+  .curve{width:100%;max-width:560px;justify-self:center}
+  .curve svg{width:100%;height:auto;overflow:visible}
+  .curve .grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 5}
+  .curve .design{stroke:var(--ink);stroke-width:1;stroke-dasharray:4 4;opacity:.35}
+  .curve .solid{fill:none;stroke:var(--copper);stroke-width:2.5;stroke-linecap:round;
+                stroke-linejoin:round;pathLength:1;stroke-dasharray:1;stroke-dashoffset:1;
+                transition:stroke-dashoffset 1.7s var(--ease) .15s}
+  .curve .dashed{fill:none;stroke:var(--copper);stroke-width:2;stroke-dasharray:5 6;
+                 stroke-linecap:round;opacity:0;transition:opacity .5s .95s}
+  .scene.on .curve .solid{stroke-dashoffset:0}
+  .scene.on .curve .dashed{opacity:.85}
+  .curve .tag{font-size:12px;fill:var(--muted)}
+  .curve .today{font-size:13px;fill:var(--ink);font-weight:600}
+  .csv{margin-top:18px;background:var(--paper-2);border:1px solid var(--line);border-radius:12px;
+       padding:12px 14px;font-family:"Cascadia Mono",Consolas,monospace;font-size:11.5px;
+       color:var(--muted);overflow:auto;direction:ltr;text-align:left;white-space:pre}
+  .csv b{color:var(--ink);font-weight:400}
+
+  /* ---------------- scene 6 : steps ---------------- */
+  .steps{display:flex;flex-direction:column;gap:0;width:100%}
+  .steplist{position:relative}
+  .steplist::before{content:"";position:absolute;inset-inline-start:15px;top:12px;bottom:12px;
+                 width:1px;background:var(--line)}
+  .step{display:grid;grid-template-columns:32px 1fr;gap:16px;padding:14px 0;align-items:start}
+  .step .n{width:31px;height:31px;border-radius:50%;background:var(--paper-2);
+           border:1px solid var(--line);display:grid;place-items:center;
+           font-size:14px;font-weight:600;position:relative;z-index:1}
+  .step h4{margin:2px 0 0;font-size:16px;font-weight:600}
+  .step p{margin:2px 0 0;font-size:14px}
+  .cta{display:inline-flex;align-items:center;gap:9px;margin-top:20px;
+       background:var(--ink);color:var(--paper-2);border-radius:999px;padding:10px 18px;font-size:14.5px}
+  .cta .mini{width:9px;height:9px;border-radius:50%;background:#2f9d6d}
+
+  /* ---------------- footer rail ---------------- */
+  footer{display:flex;align-items:center;gap:clamp(12px,3vw,26px);padding-top:14px}
+  .rail{flex:1;display:flex;gap:6px}
+  .rail button{flex:1;height:3px;background:var(--line);border-radius:99px;padding:0;
+               position:relative;overflow:hidden;transition:background .25s}
+  .rail button:hover{background:#aeb6ae}
+  .rail button.on{background:var(--ink)}
+  .rail button .prog{position:absolute;inset-block:0;inset-inline-start:0;width:0;
+                     background:var(--copper);opacity:0}
+  .rail button.on .prog{opacity:1}
+  .nav{display:flex;gap:8px;align-items:center}
+  .nav button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
+              display:grid;place-items:center;color:var(--muted);transition:.2s}
+  .nav button:hover{border-color:var(--ink);color:var(--ink)}
+  .nav button:disabled{opacity:.35;cursor:default}
+  .nav .play{display:flex;align-items:center;white-space:nowrap;width:auto;padding:0 14px;border-radius:999px;font-size:13.5px;gap:7px}
+
+  /* frozen state: used for screenshots and for people who ask for no motion */
+  html.still .in{opacity:1;transform:none;animation:none!important}
+  html.still .scene{transition:none}
+  html.still .fill{height:61%!important;transition:none!important}
+  html.still .chart .bar{width:var(--w)!important;transition:none!important}
+  html.still .curve .solid{stroke-dashoffset:0!important;transition:none!important}
+  html.still .curve .dashed{opacity:.85!important;transition:none!important}
+
+  @media (max-width:820px){
+    body{overflow:auto}
+    .wrap{height:auto;min-height:100dvh}
+    main{margin-top:10px}
+    .scene{position:relative;inset:auto;grid-template-columns:1fr;gap:20px;
+           display:none;padding-block:6px 20px}
+    .scene.on{display:grid}
+    .battery-stage{order:2}
+    .copy{order:1}
+    .cell{height:210px;width:82px}
+    .big .now{font-size:64px}
+    footer{position:sticky;bottom:0;background:var(--paper);padding-block:12px}
+  }
+  @media (prefers-reduced-motion:reduce){    *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+    .in{opacity:1;transform:none}
+    .scene.on .fill{height:61%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="dot-live"></span><b>Battery&nbsp;Guard</b><span data-ar="— الشرح" data-en="— the short version">— الشرح</span></div>
+    <button class="lang" id="lang" aria-label="Switch language">EN</button>
+  </header>
+
+  <main id="stage">
+
+    <!-- 1 ---------------------------------------------------------------->
+    <section class="scene on" data-scene="0">
+      <div class="battery-stage">
+        <div class="cell"><div class="fill"></div></div>
+        <div class="big">
+          <div class="now num" id="counter">100<span>%</span></div>
+          <div class="was"><span data-ar="من" data-en="from">من</span> <s class="num">52,007</s> <span data-ar="لـ" data-en="to">لـ</span> <b class="num">31,624</b> <span data-ar="ملي واط/ساعة" data-en="mWh">م.و.س</span></div>
+          <div class="cap" data-ar="السعة الحقيقية بعد سنة و12 يوم من الاستخدام." data-en="Real capacity after a year and 12 days.">السعة الحقيقية</div>
+        </div>
+      </div>
+      <div class="copy">
+        <p class="kicker in" style="--i:0" data-ar="بطارية لابتوب" data-en="A laptop battery">بطارية لابتوب</p>
+        <h1 class="in" style="--i:1" data-ar="سنة واحدة، وأكتر من النص راح." data-en="One year. More than half gone.">سنة واحدة، وأكتر من النص راح.</h1>
+        <p class="lede in" style="--i:2" data-ar="الاستخدام مكانش وحش. اللي خد البطارية حاجتين: الحرارة، ووقوفها على 100% ساعات طويلة." data-en="The usage wasn't bad. Two things took it: heat, and sitting at 100% for long hours.">الاستخدام مكانش وحش.</p>
+      </div>
+    </section>
+
+    <!-- 2 ---------------------------------------------------------------->
+    <section class="scene" data-scene="1">
+      <div class="chart">
+        <div class="row"><span class="lbl" data-ar="يوليو" data-en="Jul">يوليو</span><span class="track"><i class="bar hot" style="--w:100%"></i></span><span class="v num">108</span></div>
+        <div class="row"><span class="lbl" data-ar="أغسطس" data-en="Aug">أغسطس</span><span class="track"><i class="bar" style="--w:5.5%"></i></span><span class="v num">6</span></div>
+        <div class="row"><span class="lbl" data-ar="سبتمبر" data-en="Sep">سبتمبر</span><span class="track"><i class="bar" style="--w:13.9%"></i></span><span class="v num">15</span></div>
+        <div class="row"><span class="lbl" data-ar="أكتوبر" data-en="Oct">أكتوبر</span><span class="track"><i class="bar" style="--w:8.3%"></i></span><span class="v num">9</span></div>
+        <div class="row"><span class="lbl" data-ar="نوفمبر" data-en="Nov">نوفمبر</span><span class="track"><i class="bar" style="--w:19.4%"></i></span><span class="v num">21</span></div>
+        <div class="row"><span class="lbl" data-ar="ديسمبر" data-en="Dec">ديسمبر</span><span class="track"><i class="bar" style="--w:13%"></i></span><span class="v num">14</span></div>
+        <div class="axis"><span data-ar="ساعات على الشاحن والبطارية فوق 95%" data-en="hours plugged in, battery above 95%">ساعات على الشاحن فوق 95%</span></div>
+      </div>
+      <div class="copy">
+        <p class="kicker in" style="--i:0" data-ar="السبب الأول" data-en="Cause one">السبب الأول</p>
+        <h2 class="in" style="--i:1" data-ar="108 ساعة في شهر واحد." data-en="108 hours in one month.">108 ساعة في شهر واحد.</h2>
+        <p class="in" style="--i:2" data-ar="في يوليو، اللابتوب قعد موصول والبطارية مليانة 108 ساعة. البطارية على 100% بتتآكل أسرع 3 مرات من اللي على 50%." data-en="In July the laptop sat plugged in at full charge for 108 hours. A battery at 100% ages about three times faster than one at 50%.">في يوليو، اللابتوب قعد موصول والبطارية مليانة 108 ساعة.</p>
+      </div>
+    </section>
+
+    <!-- 3 ---------------------------------------------------------------->
+    <section class="scene" data-scene="2">
+      <div class="screen-mock">
+        <div class="taskbar">
+          <span class="tb-icon"></span><span class="tb-icon"></span>
+          <span class="tb-icon bg"></span>
+        </div>
+        <div class="toast">
+          <div class="ti"><i></i></div>
+          <div>
+            <h4 data-ar="وصّل الشاحن" data-en="Plug it in">وصّل الشاحن</h4>
+            <p data-ar="البطارية 22% — نزّلتها كفاية." data-en="Battery at 22% — you've drained it enough.">البطارية 22% — نزّلتها كفاية.</p>
+          </div>
+        </div>
+      </div>
+      <div class="copy">
+        <p class="kicker in" style="--i:0" data-ar="الحل" data-en="The fix">الحل</p>
+        <h2 class="in" style="--i:1" data-ar="برنامج صغير في الـtray." data-en="A small app in the tray.">برنامج صغير في الـtray.</h2>
+        <p class="in" style="--i:2" data-ar="مش محتاج تفتحه. بيقعد جنب الساعة، وأول ما تلزمك حاجة بيقولك." data-en="You never open it. It sits by the clock and speaks up only when it matters.">مش محتاج تفتحه.</p>
+        <div class="specs in" style="--i:3">
+          <div class="spec"><b class="num">456</b><span data-ar="كيلوبايت" data-en="KB">كيلوبايت</span></div>
+          <div class="spec"><b class="num">2</b><span data-ar="ميجا رام" data-en="MB RAM">ميجا رام</span></div>
+          <div class="spec"><b class="num">0</b><span data-ar="% معالج" data-en="% CPU">% معالج</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 ---------------------------------------------------------------->
+    <section class="scene" data-scene="3">
+      <div class="rules">
+        <div class="rule in" style="--i:0"><span class="sev c"></span><span class="what" data-ar="البطارية نزلت لـ25%" data-en="Battery drops to 25%">البطارية نزلت لـ25%</span><span class="then" data-ar="وصّل الشاحن" data-en="plug in">وصّل الشاحن</span></div>
+        <div class="rule in" style="--i:1"><span class="sev w"></span><span class="what" data-ar="100% موصول أكتر من 45 دقيقة" data-en="100% plugged for 45 minutes">100% موصول أكتر من 45 دقيقة</span><span class="then" data-ar="افصل" data-en="unplug">افصل</span></div>
+        <div class="rule in" style="--i:2"><span class="sev w"></span><span class="what" data-ar="الشحن عدّى 62%" data-en="Charge passes 62%">الشحن عدّى 62%</span><span class="then" data-ar="الحد اتشال" data-en="cap is off">الحد اتشال</span></div>
+        <div class="rule in" style="--i:3"><span class="sev w"></span><span class="what" data-ar="نزلت لـ10%" data-en="Drops to 10%">نزلت لـ10%</span><span class="then" data-ar="تفريغ عميق" data-en="deep discharge">تفريغ عميق</span></div>
+        <div class="rule in" style="--i:4"><span class="sev w"></span><span class="what" data-ar="سحب أكتر من 30 واط" data-en="Drawing over 30 W">سحب أكتر من 30 واط</span><span class="then" data-ar="حمل تقيل" data-en="heavy load">حمل تقيل</span></div>
+        <div class="rule in" style="--i:5"><span class="sev w"></span><span class="what" data-ar="الكارت عدّى 80 درجة وإنت على الشاحن" data-en="GPU over 80° while charging">الكارت عدّى 80 درجة</span><span class="then" data-ar="سخونة" data-en="heat">سخونة</span></div>
+      </div>
+      <div class="copy">
+        <p class="kicker in" style="--i:0" data-ar="الشغل" data-en="The job">الشغل</p>
+        <h2 class="in" style="--i:1" data-ar="بيراقب ست حاجات." data-en="It watches six things.">بيراقب ست حاجات.</h2>
+        <p class="in" style="--i:2" data-ar="كل واحدة منها كانت بتأذي البطارية وإنت مش واخد بالك. التنبيه بيجيلك مرة، ولو مسمعتش، بيرجع بعد 5 دقايق." data-en="Every one of them was hurting the battery unnoticed. You get one alert, and if you ignore it, it comes back in five minutes.">كل واحدة كانت بتأذي البطارية وإنت مش واخد بالك.</p>
+      </div>
+    </section>
+
+    <!-- 5 ---------------------------------------------------------------->
+    <section class="scene" data-scene="4">
+      <div class="copy">
+        <p class="kicker in" style="--i:0" data-ar="السجل" data-en="The record">السجل</p>
+        <h2 class="in" style="--i:1" data-ar="وبيسجّل السعة شهر بشهر." data-en="And it records capacity, month by month.">وبيسجّل السعة شهر بشهر.</h2>
+        <p class="in" style="--i:2" data-ar="ملف CSV بنفس شكل لوج MSI، في مكان واحد، من غير ما تسأل حد. تعرف البطارية بتنزل ولا ثابتة." data-en="A CSV in the same shape as the MSI log, in one place. You can see whether the battery is still falling or has levelled off.">ملف CSV في مكان واحد.</p>
+        <div class="csv in" style="--i:3"><b>LogTime,DesignCapacity,FullChargedCapacity,AC/DC,LifePercent
+2026/12/16 03:31:53,52007,31624,AC,59</b></div>
+      </div>
+      <div class="curve in" style="--i:2">
+        <svg viewBox="0 0 600 250" role="img" aria-label="capacity over time">
+          <line class="grid" x1="20" y1="40" x2="580" y2="40"/>
+          <line class="design" x1="20" y1="40" x2="580" y2="40"/>
+          <text class="tag" x="582" y="36" text-anchor="end" data-ar="52,007 — السعة الأصلية" data-en="52,007 — design">52,007</text>
+          <path class="solid" d="M40,44.7 87.3,48.9 134.5,56.3 181.8,47.7 229.1,54.4 276.4,74.9 323.6,91.8 370.9,100.7 418.2,125.9 465.5,125.7"/>
+          <path class="dashed" d="M465.5,125.7 512.7,171.7 560,175.9"/>
+          <circle cx="560" cy="175.9" r="4.5" fill="#a8582f"/>
+          <text class="today" x="560" y="200" text-anchor="middle" data-ar="31,624" data-en="31,624">31,624</text>
+          <text class="tag" x="40" y="232" text-anchor="start" data-ar="ديسمبر 2025" data-en="Dec 2025">ديسمبر 2025</text>
+          <text class="tag" x="560" y="232" text-anchor="end" data-ar="ديسمبر 2026" data-en="Dec 2026">ديسمبر 2026</text>
+        </svg>
+        <div class="axis"><span data-ar="الخط المتقطع = بعد المعايرة" data-en="dashed = after calibration">الخط المتقطع = بعد المعايرة</span></div>
+      </div>
+    </section>
+
+    <!-- 6 ---------------------------------------------------------------->
+    <section class="scene" data-scene="5">
+      <div class="steps">
+        <div class="steplist">
+        <div class="step in" style="--i:0"><span class="n num">1</span>
+          <div><h4 data-ar="شغّله مرة" data-en="Run it once">شغّله مرة</h4>
+          <p data-ar="من أول مرة بيسجّل نفسه عشان يفتح مع الويندوز." data-en="On first run it registers itself to start with Windows.">بيسجّل نفسه مع الويندوز.</p></div></div>
+        <div class="step in" style="--i:1"><span class="n num">2</span>
+          <div><h4 data-ar="عدّل الإعدادات لو حبيت" data-en="Tweak the settings if you want">عدّل الإعدادات لو حبيت</h4>
+          <p data-ar="ملف config.toml واحد، فيه الحدود وساعة التذكير." data-en="One config.toml file with the thresholds and the reminder hour.">ملف config.toml واحد.</p></div></div>
+        <div class="step in" style="--i:2"><span class="n num">3</span>
+          <div><h4 data-ar="سيب الباقي عليه" data-en="Leave the rest to it">سيب الباقي عليه</h4>
+          <p data-ar="مش هتحس بيه غير لما يكون فيه حاجة تستاهل." data-en="You won't notice it until there's something worth noticing.">مش هتحس بيه غير لما يلزم.</p></div></div>
+        </div>
+        <div class="in" style="--i:3"><span class="cta"><span class="mini"></span><span data-ar="الأيقونة تحت، جنب الساعة" data-en="It lives by the clock, bottom right">الأيقونة تحت، جنب الساعة</span></span></div>
+      </div>
+      <div class="copy">
+        <p class="kicker in" style="--i:0" data-ar="البداية" data-en="Start">البداية</p>
+        <h2 class="in" style="--i:1" data-ar="تلات خطوات وبس." data-en="Three steps. That's it.">تلات خطوات وبس.</h2>
+        <p class="in" style="--i:2" data-ar="البطارية اللي راحت مش هترجع، بس اللي فاضل مش لازم يروح بنفس الطريقة." data-en="The capacity you lost doesn't come back — but what's left doesn't have to go the same way.">اللي راح مش هيرجع، بس اللي فاضل مش لازم يروح كده.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div class="rail" id="rail"></div>
+    <div class="nav">
+      <button id="play" class="play" aria-label="Play">▶ <span data-ar="تشغيل" data-en="play">تشغيل</span></button>
+      <button id="prev" aria-label="Previous">‹</button>
+      <button id="next" aria-label="Next">›</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var scenes = Array.prototype.slice.call(document.querySelectorAll('.scene'));
+  var rail   = document.getElementById('rail');
+  var btnPrev= document.getElementById('prev');
+  var btnNext= document.getElementById('next');
+  var btnPlay= document.getElementById('play');
+  var btnLang= document.getElementById('lang');
+  var counter= document.getElementById('counter');
+  var i = 0, timer = null, playing = false, DUR = 13000;
+  var params = new URLSearchParams(location.search);
+  var still = params.has('still');
+  if (still) document.documentElement.classList.add('still');
+
+  // build rail
+  scenes.forEach(function(_, idx){
+    var b = document.createElement('button');
+    b.setAttribute('aria-label', 'scene ' + (idx+1));
+    b.innerHTML = '<span class="prog"></span>';
+    b.addEventListener('click', function(){ stop(); go(idx); });
+    rail.appendChild(b);
+  });
+  var segs = Array.prototype.slice.call(rail.children);
+
+  function animateCounter(){
+    if(still){ counter.innerHTML = '61<span>%</span>'; return; }
+    var from = 100, to = 61, t0 = null, ms = 1500;
+    function step(t){
+      if(!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / ms);
+      var e = 1 - Math.pow(1 - k, 3);
+      counter.innerHTML = Math.round(from + (to - from) * e) + '<span>%</span>';
+      if(k < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function go(n){
+    i = (n + scenes.length) % scenes.length;
+    scenes.forEach(function(s, idx){ s.classList.toggle('on', idx === i); });
+    segs.forEach(function(s, idx){ s.classList.toggle('on', idx === i); });
+    btnPrev.disabled = (i === 0);
+    btnNext.disabled = (i === scenes.length - 1);
+    if(i === 0) animateCounter();
+    restartBar();
+    if(window.innerWidth <= 820) window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  var barStart = 0, raf = null;
+  function restartBar(){
+    if(raf) cancelAnimationFrame(raf);
+    var seg = segs[i]; if(!seg) return;
+    var prog = seg.querySelector('.prog');
+    barStart = performance.now();
+    if(!playing){ prog.style.width = '0%'; return; }
+    (function tick(t){
+      var k = Math.min(1, (t - barStart) / DUR);
+      prog.style.width = (k * 100) + '%';
+      if(k < 1) raf = requestAnimationFrame(tick);
+    })(barStart);
+  }
+
+  function play(){
+    playing = true;
+    btnPlay.innerHTML = '❚❚ <span data-ar="إيقاف" data-en="pause">إيقاف</span>';
+    applyLang(currentLang, true);
+    restartBar();
+    clearInterval(timer);
+    timer = setInterval(function(){
+      if(i < scenes.length - 1) go(i + 1); else stop();
+    }, DUR);
+  }
+  function stop(){
+    playing = false;
+    clearInterval(timer); timer = null;
+    if(raf) cancelAnimationFrame(raf);
+    btnPlay.innerHTML = '▶ <span data-ar="تشغيل" data-en="play">تشغيل</span>';
+    var seg = segs[i]; if(seg) seg.querySelector('.prog').style.width = '0%';
+    applyLang(currentLang, true);
+  }
+
+  btnNext.addEventListener('click', function(){ stop(); go(i+1); });
+  btnPrev.addEventListener('click', function(){ stop(); go(i-1); });
+  btnPlay.addEventListener('click', function(){ playing ? stop() : play(); });
+
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowRight'){ stop(); go(document.documentElement.dir === 'rtl' ? i-1 : i+1); }
+    if(e.key === 'ArrowLeft'){  stop(); go(document.documentElement.dir === 'rtl' ? i+1 : i-1); }
+    if(e.key === ' '){ e.preventDefault(); playing ? stop() : play(); }
+  });
+
+  // --- language -------------------------------------------------------
+  var currentLang = 'ar';
+  function applyLang(lang, keep){
+    currentLang = lang;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-ar]').forEach(function(el){
+      el.textContent = el.getAttribute('data-' + lang);
+    });
+    btnLang.textContent = (lang === 'ar') ? 'EN' : 'ع';
+    try { localStorage.setItem('bg_lang', lang); } catch(_){}
+    if(!keep) return;
+  }
+  btnLang.addEventListener('click', function(){
+    applyLang(currentLang === 'ar' ? 'en' : 'ar', true);
+  });
+
+  var saved = params.get('lang') || 'ar';
+  try { saved = params.get('lang') || localStorage.getItem('bg_lang') || 'ar'; } catch(_){}
+  applyLang(saved, true);
+
+  var startAt = parseInt(params.get('scene') || (location.hash ? location.hash.slice(1) : ''), 10);
+  go(isNaN(startAt) ? 0 : startAt);
+})();
+</script>
+</body>
+</html>
